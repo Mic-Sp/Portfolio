@@ -22,7 +22,7 @@ export function getCubeFaceTitle(face: CubeFaceSlot) {
   if (face.kind === "queue") return "LAB SLOT // OPEN";
   if (face.kind === "worldline") return "Divergence Meter";
   if (face.kind === "network") return "Network Quick-Jump";
-  return "";
+  return face.label;
 }
 interface FaceContentProps {
   face: CubeFaceSlot;
@@ -51,6 +51,37 @@ function WatchDemo({
   );
 }
 
+/** Use the same status and action rules on the face and in its detail panel. */
+function LabProjectActions({
+  face,
+  onWatchDemo,
+  location,
+  previewAction,
+}: Pick<FaceContentProps, "face" | "onWatchDemo"> & {
+  location: "face" | "detail";
+  previewAction?: ReactNode;
+}) {
+  if (!face.project) return null;
+  const { liveUrl, repoUrl, statusBadge, videoDemoUrl } = face.project;
+  const status = !liveUrl && !repoUrl ? statusBadge : undefined;
+  if (!liveUrl && !repoUrl && !videoDemoUrl && !status && !previewAction)
+    return null;
+
+  return (
+    <div
+      className={
+        location === "face" ? "cube-face-actions" : "cube-detail-actions"
+      }
+    >
+      {liveUrl && <ExternalLink href={liveUrl}>Live Demo ↗</ExternalLink>}
+      {repoUrl && <ExternalLink href={repoUrl}>Repository ↗</ExternalLink>}
+      {status && <span className="cube-project-status">{status}</span>}
+      {previewAction}
+      <WatchDemo face={face} onWatchDemo={onWatchDemo} location={location} />
+    </div>
+  );
+}
+
 /** Concise glass-face controls leave the central core exposed to pointer input. */
 export function CubeFacePreview({
   face,
@@ -58,14 +89,17 @@ export function CubeFacePreview({
   onWatchDemo,
   pending,
 }: FaceContentProps) {
+  if (face.kind === "lab")
+    return (
+      <LabProjectActions
+        face={face}
+        onWatchDemo={onWatchDemo}
+        location="face"
+      />
+    );
+
   return (
     <div className="cube-face-actions">
-      {face.kind === "lab" && face.project && (
-        <>
-          <ExternalLink href={face.project.liveUrl}>Live Demo ↗</ExternalLink>
-          <WatchDemo face={face} onWatchDemo={onWatchDemo} location="face" />
-        </>
-      )}
       {face.kind === "queue" && (
         <span className="cube-queue-readout">R&D // RESERVED</span>
       )}
@@ -95,9 +129,32 @@ export function CubeFaceDetails({
   face,
   onWorldline,
   onWatchDemo,
+  onPreview,
   pending,
-}: FaceContentProps) {
-  if (face.content) return <>{face.content}</>;
+}: FaceContentProps & { onPreview: () => void }) {
+  const previewAction = face.previewImage && (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        onPreview();
+      }}
+    >
+      [ UI PREVIEW ]
+    </button>
+  );
+  const previewActions = previewAction && (
+    <div className="cube-detail-actions">{previewAction}</div>
+  );
+
+  if (face.content)
+    return (
+      <>
+        {face.content}
+        {previewActions}
+      </>
+    );
   return (
     <>
       <div className="cube-detail-heading">
@@ -115,14 +172,12 @@ export function CubeFaceDetails({
               <li key={tag}>{tag}</li>
             ))}
           </ul>
-          <div className="cube-detail-actions">
-            <ExternalLink href={face.project.liveUrl}>Live Demo ↗</ExternalLink>
-            <WatchDemo
-              face={face}
-              onWatchDemo={onWatchDemo}
-              location="detail"
-            />
-          </div>
+          <LabProjectActions
+            face={face}
+            onWatchDemo={onWatchDemo}
+            location="detail"
+            previewAction={previewAction}
+          />
         </>
       )}
       {face.kind === "queue" && (
@@ -158,6 +213,7 @@ export function CubeFaceDetails({
           ))}
         </div>
       )}
+      {!(face.kind === "lab" && face.project) && previewActions}
     </>
   );
 }

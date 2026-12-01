@@ -79,7 +79,7 @@ async function verifyLightbox(page, project) {
     const media = el.querySelector(".project-lightbox-media");
     const close = el.querySelector("button").getBoundingClientRect();
     return {
-      src: image.getAttribute("src"),
+      src: image.currentSrc,
       alt: image.alt,
       width: image.naturalWidth,
       fit: css.objectFit,
@@ -96,7 +96,7 @@ async function verifyLightbox(page, project) {
         image.getBoundingClientRect().height <= innerHeight * 0.8 + 1,
     };
   });
-  assert.equal(data.src, project.image); // original asset, not an optimized/cropped derivative
+  assert.equal(data.src, new URL(project.image, page.url()).href);
   assert.equal(data.alt, project.imageAlt);
   assert.ok(data.width >= 1791);
   assert.equal(data.fit, "contain");

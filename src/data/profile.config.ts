@@ -22,7 +22,7 @@ interface TryHackMeStats {
 
 // Update this standing here; every portfolio and console display derives from it.
 const TRY_HACK_ME_STATS = {
-  league: "Platinum League",
+  league: "Sapphire League",
   topPercent: "Top 5%",
 } as const satisfies TryHackMeStats;
 

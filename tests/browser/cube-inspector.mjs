@@ -366,6 +366,12 @@ try {
       .click();
     assert.deepEqual(await rotation(page), rotations[index]);
     assert.equal(
+      await modal
+        .locator('.cube-face[data-facing="true"]')
+        .getAttribute("data-face"),
+      faces[index].toLowerCase(),
+    );
+    assert.equal(
       await modal.getByRole("status").innerText(),
       `${faces[index]} face selected`,
     );
@@ -384,11 +390,31 @@ try {
     name: "Toggle Amber Worldline Mode",
     exact: true,
   });
+  const coreLabel = modal.locator(".cube-core-label");
+  assert.equal(await coreLabel.isVisible(), false);
+  await core.hover();
+  assert.equal(await coreLabel.innerText(), "FGL // CORE");
+  assert.equal(await coreLabel.isVisible(), true);
   await core.click();
   assert.equal(
     await modal.getByRole("status").innerText(),
     "Core accent toggled",
   );
+  assert.equal(await core.getAttribute("aria-pressed"), "true");
+  await page.mouse.move(1, 1);
+  assert.equal(await coreLabel.isVisible(), true);
+  await modal.locator(".cube-face-front .cube-watch-demo").focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await core.evaluate((el) => el.matches(":focus-visible")), true);
+  assert.equal(
+    await modal
+      .locator(".cube-stage")
+      .evaluate((el) => getComputedStyle(el, "::after").borderTopWidth),
+    "2px",
+  );
+  await page.keyboard.press("Enter");
+  assert.equal(await core.getAttribute("aria-pressed"), "false");
+  assert.equal(await coreLabel.isVisible(), true);
   await page
     .getByRole("button", { name: "Inspect Front face", exact: true })
     .click();
@@ -536,19 +562,40 @@ try {
     const fits = await small.locator(".cube-modal-panel").evaluate((el) => ({
       page: document.documentElement.scrollWidth <= innerWidth,
       panel: el.scrollWidth <= el.clientWidth,
-      face: getComputedStyle(document.querySelector(".cube-face-glass"))
-        .backdropFilter,
+      face: getComputedStyle(
+        el.querySelector('.cube-face[data-facing="true"] .cube-face-glass'),
+      ).backdropFilter,
+      faceColor: getComputedStyle(el.querySelector(".cube-face"))
+        .backgroundColor,
+      faceBorder: getComputedStyle(el.querySelector(".cube-face-front"))
+        .borderTopColor,
+      sideBorder: getComputedStyle(el.querySelector(".cube-face-right"))
+        .borderTopColor,
+      orb:
+        el.querySelector(".cube-core-button").offsetWidth /
+        el.querySelector(".inspector-cube").offsetWidth,
+      round: getComputedStyle(el.querySelector(".cube-core-button"))
+        .borderRadius,
       theme: document.querySelector("#spatial-cube-modal").dataset.theme,
     }));
     assert.equal(fits.page, true);
     assert.equal(fits.panel, true);
-    assert.equal(fits.face, "blur(2px)");
+    assert.equal(fits.face, "blur(3px)");
+    assert.notEqual(fits.faceBorder, fits.sideBorder);
+    assert.equal(
+      fits.faceColor,
+      theme === "light"
+        ? "rgba(221, 236, 248, 0.56)"
+        : "rgba(11, 26, 43, 0.48)",
+    );
+    assert.ok(fits.orb >= 0.32 && fits.orb <= 0.38);
+    assert.equal(fits.round, "50%");
     assert.equal(fits.theme, theme);
     await scan(small, `${width}px ${theme} inspector`);
     if (theme === "light") {
       const samples = await checkRenderedTextContrast(
         small,
-        ".cube-modal-heading h2, .cube-eyebrow, .cube-help, .cube-face-label > span, .cube-core-button > span:not([aria-hidden]), .cube-core-index, .cube-face-nav button, .cube-control-bar button, .cube-selection",
+        ".cube-modal-heading h2, .cube-eyebrow, .cube-help, .cube-face-label > span, .cube-face-nav button, .cube-control-bar button, .cube-selection",
         `${width}px light inspector`,
       );
       assert.ok(

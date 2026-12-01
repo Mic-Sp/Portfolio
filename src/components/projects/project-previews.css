@@ -173,6 +173,13 @@
     object-position: center;
     max-height: 80vh;
   }
+  .project-lightbox-scroll-image
+    :is(.project-lightbox-media, .project-lightbox-image) {
+    max-height: none;
+  }
+  .project-lightbox-unavailable {
+    padding: 24px;
+  }
   .project-lightbox-footer {
     display: flex;
     align-items: center;

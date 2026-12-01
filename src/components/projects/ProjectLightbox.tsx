@@ -12,13 +12,17 @@ import { getProjectCopy } from "@/lib/project-copy";
 import type { ProjectNode } from "@/types/portfolio";
 import "./project-previews.css";
 
-/** One top-layer dialog is shared by grid thumbnails and spatial preview controls. */
+type PreviewProject = Pick<ProjectNode, "title" | "image" | "imageAlt"> &
+  Partial<Pick<ProjectNode, "accent" | "hook" | "links" | "status">>;
+
 export function ProjectLightbox({
   project,
   onClose,
+  scrollImage = false,
 }: {
-  project: ProjectNode;
+  project: PreviewProject;
   onClose: () => void;
+  scrollImage?: boolean;
 }) {
   const { isLight } = useTheme();
   const reducedMotion = useMotionPreference();
@@ -26,10 +30,15 @@ export function ProjectLightbox({
   const closeButton = useRef<HTMLButtonElement>(null);
   const backdropDown = useRef(false);
   const [aspectRatio, setAspectRatio] = useState(16 / 9);
-  const { liveLabel } = getProjectCopy(project.status);
+  const [imageUnavailable, setImageUnavailable] = useState(false);
   const actions = [
-    { label: liveLabel, href: project.links.live },
-    { label: "GitHub ↗", href: project.links.repo },
+    {
+      label: project.status
+        ? getProjectCopy(project.status).liveLabel
+        : "Live Demo ↗",
+      href: project.links?.live,
+    },
+    { label: "GitHub ↗", href: project.links?.repo },
   ].filter((action) => action.href && action.href !== "#");
 
   useLayoutEffect(() => {
@@ -58,13 +67,17 @@ export function ProjectLightbox({
     <motion.dialog
       ref={dialog}
       id="project-lightbox"
-      className={cn("project-lightbox", getProjectAccent(project.accent).scope)}
+      className={cn(
+        "project-lightbox",
+        getProjectAccent(project.accent ?? "cyan").scope,
+        scrollImage && "project-lightbox-scroll-image",
+      )}
       data-theme={isLight ? "light" : "dark"}
       role="dialog"
       aria-modal="true"
       aria-label={`${project.title} UI preview`}
       aria-labelledby="project-lightbox-title"
-      aria-describedby="project-lightbox-summary"
+      aria-describedby={project.hook ? "project-lightbox-summary" : undefined}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -133,38 +146,51 @@ export function ProjectLightbox({
             <X size={16} aria-hidden="true" /> CLOSE // ESC
           </button>
         </header>
-        <div className="project-lightbox-media" style={{ aspectRatio }}>
-          <Image
-            src={project.image}
-            alt={project.imageAlt}
-            fill
-            sizes="100vw"
-            unoptimized
-            loading="eager"
-            className="project-lightbox-image object-contain"
-            draggable={false}
-            onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget;
-              if (naturalWidth && naturalHeight)
-                setAspectRatio(naturalWidth / naturalHeight);
-            }}
-          />
-        </div>
-        <footer className="project-lightbox-footer">
-          <p id="project-lightbox-summary">{project.hook}</p>
-          <nav aria-label={`${project.title} project links`}>
-            {actions.map(({ label, href }) => (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-        </footer>
+        {imageUnavailable ? (
+          <p className="project-lightbox-unavailable" role="status">
+            Screenshot unavailable.
+          </p>
+        ) : (
+          <div className="project-lightbox-media" style={{ aspectRatio }}>
+            <Image
+              src={project.image}
+              alt={project.imageAlt}
+              fill
+              sizes="100vw"
+              unoptimized
+              loading="eager"
+              className="project-lightbox-image object-contain"
+              draggable={false}
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                if (naturalWidth && naturalHeight)
+                  setAspectRatio(naturalWidth / naturalHeight);
+              }}
+              onError={() => setImageUnavailable(true)}
+            />
+          </div>
+        )}
+        {(project.hook || actions.length > 0) && (
+          <footer className="project-lightbox-footer">
+            {project.hook && (
+              <p id="project-lightbox-summary">{project.hook}</p>
+            )}
+            {actions.length > 0 && (
+              <nav aria-label={`${project.title} project links`}>
+                {actions.map(({ label, href }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            )}
+          </footer>
+        )}
       </motion.div>
     </motion.dialog>
   );

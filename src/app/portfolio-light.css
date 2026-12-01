@@ -8,36 +8,39 @@
 }
 
 @layer utilities {
+  :root[data-theme="light"] :where(.telemetry-frame *, .project-lightbox) {
+    &.accent-cyan {
+      --accent: #0369a1;
+      --accent-rgb: 3, 105, 161;
+    }
+    &.accent-emerald {
+      --accent: #047857;
+      --accent-rgb: 4, 120, 87;
+    }
+    &.accent-violet {
+      --accent: #6d28d9;
+      --accent-rgb: 109, 40, 217;
+    }
+    &.accent-amber {
+      --accent: #b45309;
+      --accent-rgb: 180, 83, 9;
+    }
+    &.accent-rose {
+      --accent: #be123c;
+      --accent-rgb: 190, 18, 60;
+    }
+    &.accent-blue {
+      --accent: #1d4ed8;
+      --accent-rgb: 29, 78, 216;
+    }
+  }
+
   /* Resolve from the pre-paint root; :where keeps component specificity unchanged. */
   /* Surface overrides only: the deck's transform hierarchy and motion values stay intact. */
   :root[data-theme="light"] :where(.telemetry-frame) {
     background: #f1f5f9;
     color: #0f172a;
 
-    .accent-cyan {
-      --accent: #0369a1;
-      --accent-rgb: 3, 105, 161;
-    }
-    .accent-emerald {
-      --accent: #047857;
-      --accent-rgb: 4, 120, 87;
-    }
-    .accent-violet {
-      --accent: #6d28d9;
-      --accent-rgb: 109, 40, 217;
-    }
-    .accent-amber {
-      --accent: #b45309;
-      --accent-rgb: 180, 83, 9;
-    }
-    .accent-rose {
-      --accent: #be123c;
-      --accent-rgb: 190, 18, 60;
-    }
-    .accent-blue {
-      --accent: #1d4ed8;
-      --accent-rgb: 29, 78, 216;
-    }
     .spatial-backdrop {
       background-image:
         radial-gradient(#94a3b8 0.8px, transparent 0.8px),

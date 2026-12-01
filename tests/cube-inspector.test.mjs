@@ -136,21 +136,54 @@ test("lab entries fill front/right/back/left without modifying the selected-proj
     slots[0].project.videoDemoUrl,
     "https://www.youtube-nocookie.com/embed/OFzxl3kdh3c?autoplay=1&rel=0",
   );
-  assert.ok(
-    slots
-      .slice(1)
-      .every((slot) => !slot.previewImage && !slot.project?.videoDemoUrl),
+  assert.ok(slots.slice(1).every((slot) => !slot.project?.videoDemoUrl));
+  assert.deepEqual(
+    slots.slice(1).map((slot) => slot.previewImage?.src),
+    [
+      "/images/lab/rater-ready-preview.png",
+      "/images/lab/civicspec-preview.png",
+      undefined,
+    ],
   );
   assert.equal(
     slots[0].project.liveUrl,
     "https://mic-sp.github.io/NC-Project-Week1/",
   );
-  assert.equal(slots.filter(({ kind }) => kind === "queue").length, 3);
-  const future = { ...labProjects[0], id: "second-lab", title: "Second Lab" };
+  assert.deepEqual(
+    slots
+      .slice(1)
+      .map(({ eyebrow, kind, project }) => [
+        eyebrow,
+        kind,
+        project?.title,
+        project?.statusBadge,
+      ]),
+    [
+      [
+        "02 // CAPSTONE // ALPHA",
+        "lab",
+        "RaterReady",
+        "Closed Alpha · Launching Dec 2026",
+      ],
+      [
+        "03 // IN DEVELOPMENT",
+        "lab",
+        "CivicSpec",
+        "In Development · Pre-Release",
+      ],
+      ["04 // R&D QUEUE", "queue", undefined, undefined],
+    ],
+  );
+  for (const { project, previewImage } of slots.slice(1, 3)) {
+    assert.equal(project.liveUrl, undefined);
+    assert.equal(project.repoUrl, undefined);
+    assert.deepEqual(previewImage, project.previewImage);
+    assert.ok(previewImage.alt);
+  }
+  const future = { ...labProjects[0], id: "next-lab", title: "Next Lab" };
   const expanded = getLabFaceSlots([...labProjects, future]);
-  assert.equal(expanded[1].project, future);
-  assert.equal(expanded[1].eyebrow, "02 // LAB BUILD");
-  assert.equal(expanded[2].eyebrow, "03 // R&D QUEUE");
+  assert.equal(expanded[3].project, future);
+  assert.equal(expanded[3].eyebrow, "04 // LAB BUILD");
   assert.deepEqual(
     CUBE_FACES.map(({ id }) => id),
     ["front", "right", "back", "left", "top", "bottom"],

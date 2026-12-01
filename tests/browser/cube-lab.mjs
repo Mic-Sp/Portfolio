@@ -149,34 +149,51 @@ async function closeConsole(page) {
   );
 }
 
-async function checkMedia(page, theme, width) {
-  const image = page.locator(".cube-face-front .cube-face-artwork img");
-  await image.waitFor();
-  await page.waitForFunction(() => {
-    const image = document.querySelector(
-      ".cube-face-front .cube-face-artwork img",
-    );
+async function checkArtwork(page, faceCard, theme, previewImage) {
+  const selector = `${faceCard} .cube-face-artwork img`;
+  await page.waitForFunction((selector) => {
+    const image = document.querySelector(selector);
     return image?.complete && image.naturalWidth > 0;
-  });
+  }, selector);
+  const image = page.locator(selector);
   assert.equal(
-    await image.getAttribute("alt"),
-    labProjects[0].previewImage.alt,
+    await image.evaluate((el) => el.currentSrc),
+    new URL(previewImage.src, page.url()).href,
+  );
+  assert.equal(await image.getAttribute("alt"), previewImage.alt);
+  await page.waitForFunction(
+    ({ selector, opacity }) => {
+      const image = document.querySelector(selector);
+      return image && getComputedStyle(image.parentElement).opacity === opacity;
+    },
+    { selector, opacity: theme === "light" ? "0.73" : "0.68" },
   );
   const artwork = await image.evaluate((el) => {
     const css = getComputedStyle(el.parentElement);
     return {
-      opacity: css.opacity,
-      blend: css.mixBlendMode,
+      backface: css.backfaceVisibility,
       mask: css.maskImage,
       pointer: css.pointerEvents,
       select: css.userSelect,
+      fit: getComputedStyle(el).objectFit,
+      position: getComputedStyle(el).objectPosition,
     };
   });
-  assert.equal(artwork.opacity, theme === "light" ? "0.25" : "0.35");
-  assert.equal(artwork.blend, theme === "light" ? "multiply" : "screen");
+  assert.equal(artwork.backface, "hidden");
   assert.match(artwork.mask, /radial-gradient/);
   assert.equal(artwork.pointer, "none");
   assert.equal(artwork.select, "none");
+  assert.equal(artwork.fit, "cover");
+  assert.equal(artwork.position, "50% 0%");
+}
+
+async function checkMedia(page, theme, width) {
+  await checkArtwork(
+    page,
+    ".cube-face-front",
+    theme,
+    labProjects[0].previewImage,
+  );
   assert.equal(
     await page.locator(".cube-video-frame").count(),
     0,
@@ -267,6 +284,82 @@ async function checkMedia(page, theme, width) {
   assert.equal(await page.locator("#spatial-cube-modal").count(), 1);
 }
 
+async function checkLightbox(page, project, trigger, key, state, contrast) {
+  const cube = page.locator("#spatial-cube-modal");
+  const lightbox = page.getByRole("dialog", {
+    name: project.title,
+    exact: true,
+  });
+  await tabTo(page, trigger);
+  await page.keyboard.press(key);
+  await lightbox.waitFor();
+  assert.equal(await cube.getAttribute("inert"), "");
+  const close = lightbox.getByRole("button", { name: "CLOSE // ESC" });
+  assert.equal(
+    await close.evaluate((el) => el === document.activeElement),
+    true,
+  );
+  for (const tab of ["Tab", "Shift+Tab"]) {
+    await page.keyboard.press(tab);
+    assert.equal(
+      await close.evaluate((el) => el === document.activeElement),
+      true,
+    );
+  }
+  const selector = "#project-lightbox .project-lightbox-image";
+  await page.waitForFunction((selector) => {
+    const image = document.querySelector(selector);
+    const dialog = image?.closest("dialog");
+    const panel = image?.closest(".project-lightbox-panel");
+    if (!image?.naturalHeight || !dialog || !panel) return false;
+    const rect = image.getBoundingClientRect();
+    return (
+      getComputedStyle(dialog).opacity === "1" &&
+      new DOMMatrix(getComputedStyle(panel).transform).isIdentity &&
+      Math.abs(
+        rect.height / rect.width - image.naturalHeight / image.naturalWidth,
+      ) < 0.01
+    );
+  }, selector);
+  const image = lightbox.getByRole("img", { name: project.previewImage.alt });
+  assert.equal(
+    await image.evaluate((el) => el.currentSrc),
+    new URL(project.previewImage.src, page.url()).href,
+  );
+  assert.equal(await lightbox.getByRole("link").count(), 0);
+  if (await lightbox.evaluate((el) => el.scrollHeight - el.clientHeight > 1)) {
+    await page.keyboard.press("End");
+    await page.waitForFunction(() => {
+      const dialog = document.getElementById("project-lightbox");
+      return dialog.scrollHeight - dialog.clientHeight - dialog.scrollTop < 1;
+    });
+    await lightbox.evaluate((el) => {
+      el.scrollTo({ top: 0, behavior: "instant" });
+    });
+  }
+  await scan(page, `${state}: UI preview`);
+  for (const selector of [
+    ".project-lightbox-label",
+    ".project-lightbox-close",
+    "#project-lightbox-title",
+  ]) {
+    const samples = await checkRenderedTextContrast(
+      page,
+      selector,
+      `${state}: UI preview`,
+    );
+    assert.equal(samples.length, 1, `${state}: ${selector} must be sampled`);
+    contrast.push(...samples);
+  }
+  await page.keyboard.press("Escape");
+  await lightbox.waitFor({ state: "detached" });
+  assert.equal(await cube.getAttribute("inert"), null);
+  assert.equal(
+    await trigger.evaluate((el) => el === document.activeElement),
+    true,
+  );
+}
+
 try {
   if (process.env.PORTFOLIO_SCREENSHOT_DIR)
     await mkdir(process.env.PORTFOLIO_SCREENSHOT_DIR, { recursive: true });
@@ -339,26 +432,92 @@ try {
     assert.equal(popup.url(), labProjects[0].liveUrl);
     await popup.close();
     await page.bringToFront();
-    if (width === 1440)
-      for (const [face, eyebrow] of [
-        ["Right", "02 // R&D QUEUE"],
-        ["Back", "03 // R&D QUEUE"],
-        ["Left", "04 // R&D QUEUE"],
+    for (const [face, eyebrow, project] of [
+      ["Right", "02 // CAPSTONE // ALPHA", labProjects[1]],
+      ["Back", "03 // IN DEVELOPMENT", labProjects[2]],
+    ]) {
+      const select = page.getByRole("button", {
+        name: `Inspect ${face} face`,
+        exact: true,
+      });
+      await tabTo(page, select);
+      await page.keyboard.press("Enter");
+      await detail
+        .getByRole("heading", { name: project.title, exact: true })
+        .waitFor();
+      assert.equal(await detail.locator(".cube-eyebrow").innerText(), eyebrow);
+      assert.equal(
+        await detail.locator(".cube-detail-summary").innerText(),
+        project.summary,
+      );
+      assert.deepEqual(
+        await detail.locator(".cube-lab-tags li").allTextContents(),
+        project.tags,
+      );
+
+      const faceCard = `.cube-face-${face.toLowerCase()}`;
+      await checkArtwork(page, faceCard, theme, project.previewImage);
+      assert.deepEqual(
+        await page
+          .locator(`${faceCard} .cube-face-label span`)
+          .allTextContents(),
+        [eyebrow, project.title],
+      );
+      await scan(page, `${width}px ${theme}: ${project.title}`);
+      assert.equal(await detail.locator("a").count(), 0);
+      assert.equal(
+        await page
+          .locator(`${faceCard} .cube-face-actions :is(a, button)`)
+          .count(),
+        0,
+      );
+      for (const pillSelector of [
+        `${faceCard} .cube-face-actions .cube-project-status`,
+        ".cube-face-detail .cube-project-status",
       ]) {
-        await showFace(page, face);
-        assert.equal(
-          await detail.locator(".cube-eyebrow").innerText(),
-          eyebrow,
+        const pill = page.locator(pillSelector);
+        await pill.waitFor();
+        assert.equal(await pill.innerText(), project.statusBadge);
+        assert.equal(await pill.evaluate((element) => element.tabIndex), -1);
+        const samples = await checkRenderedTextContrast(
+          page,
+          pillSelector,
+          `${width}px ${theme}: ${project.title}`,
         );
         assert.equal(
-          await detail.locator("h3").innerText(),
-          "LAB SLOT // OPEN",
+          samples.length,
+          1,
+          `Contrast sample required for ${pillSelector}`,
         );
-        assert.equal(
-          await detail.locator(".cube-detail-summary").innerText(),
-          "Reserved for upcoming AI, AppSec, and game prototypes",
-        );
+        contrast.push(...samples);
       }
+      const previewSamples = await checkRenderedTextContrast(
+        page,
+        ".cube-detail-actions button[aria-haspopup='dialog']",
+        `${width}px ${theme}: ${project.title}`,
+      );
+      assert.equal(previewSamples.length, 1);
+      contrast.push(...previewSamples);
+      await checkLightbox(
+        page,
+        project,
+        detail.getByRole("button", { name: "[ UI PREVIEW ]", exact: true }),
+        face === "Right" ? "Enter" : "Space",
+        `${width}px ${theme}: ${project.title}`,
+        contrast,
+      );
+    }
+    await showFace(page, "Left");
+    assert.equal(
+      await detail.locator(".cube-eyebrow").innerText(),
+      "04 // R&D QUEUE",
+    );
+    assert.equal(await detail.locator("h3").innerText(), "LAB SLOT // OPEN");
+    assert.equal(
+      await detail.locator(".cube-detail-summary").innerText(),
+      "Reserved for upcoming AI, AppSec, and game prototypes",
+    );
+    assert.equal(await page.locator(".cube-queue-readout").count(), 1);
     await showFace(page, "Bottom");
     for (const [label, href] of [
       ["GitHub ↗", "https://github.com/Mic-Sp"],
@@ -465,12 +624,11 @@ try {
     viewport: { width: 375, height: 844 },
   });
   await missing.route("https://tryhackme.com/**", (route) => route.abort());
-  await missing.route("**/images/lab/vivis-dream-preview.png", (route) =>
+  await missing.route(`**${labProjects[1].previewImage.src}`, (route) =>
     route.fulfill({ status: 404, body: "" }),
   );
   await missing.goto(base, { waitUntil: "networkidle" });
   await open(missing);
-  await missing.locator(".cube-face-artwork").waitFor({ state: "detached" });
   await missing
     .getByRole("button", { name: "Toggle Amber Worldline Mode", exact: true })
     .click();
@@ -482,6 +640,24 @@ try {
   );
   assert.equal(
     await missing.locator(".cube-face-front .cube-watch-demo").isVisible(),
+    true,
+  );
+  await showFace(missing, "Right");
+  await missing
+    .locator(".cube-face-right .cube-face-artwork")
+    .waitFor({ state: "detached" });
+  const trigger = missing.getByRole("button", {
+    name: "[ UI PREVIEW ]",
+    exact: true,
+  });
+  await trigger.click();
+  const unavailable = missing.locator("#project-lightbox");
+  await unavailable.getByText("Screenshot unavailable.").waitFor();
+  assert.equal(await unavailable.locator("img").count(), 0);
+  await missing.keyboard.press("Escape");
+  await unavailable.waitFor({ state: "detached" });
+  assert.equal(
+    await trigger.evaluate((el) => el === document.activeElement),
     true,
   );
   await missing.keyboard.press("Escape");

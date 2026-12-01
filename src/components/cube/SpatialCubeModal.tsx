@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AnimatePresence,
   motion,
   useAnimationFrame,
   useIsPresent,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/cube-inspector-math";
 import type { CubeCoreSlot, CubeFaceSlot } from "@/data/cube-config";
 import { WORLDLINE } from "@/data/worldline.config";
+import { ProjectLightbox } from "@/components/projects/ProjectLightbox";
 import {
   CubeFaceDetails,
   CubeFacePreview,
@@ -87,6 +89,7 @@ export function SpatialCubeModal({
   const [amberMode, setAmberMode] = useState(false);
   const [worldlinePending, setWorldlinePending] = useState(false);
   const [videoFace, setVideoFace] = useState<CubeFaceSlot | null>(null);
+  const [previewFace, setPreviewFace] = useState<CubeFaceSlot | null>(null);
   const [selection, setSelection] = useState("Six faces. One inner core.");
   const x = useMotionValue(INITIAL_INSPECTOR_ROTATION.x);
   const y = useMotionValue(INITIAL_INSPECTOR_ROTATION.y);
@@ -330,7 +333,7 @@ export function SpatialCubeModal({
     orient(rotation);
   }
 
-  return (
+  const cube = (
     <motion.dialog
       ref={dialog}
       id="spatial-cube-modal"
@@ -510,8 +513,14 @@ export function SpatialCubeModal({
                 key={face.id}
                 className={`cube-face cube-face-${face.id}`}
                 data-face={face.id}
+                data-facing={face.id === activeFaceId}
               >
                 <div className="cube-face-glass" aria-hidden="true" />
+                <div className="cube-face-wireframe" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
                 {face.previewImage && (
                   <CubeFaceArtwork
                     key={face.previewImage.src}
@@ -523,7 +532,6 @@ export function SpatialCubeModal({
                   tabIndex={-1}
                   className="cube-face-label"
                   data-cube-slot={face.id}
-                  data-facing={face.id === activeFaceId}
                   aria-hidden={face.id !== activeFaceId}
                   aria-label={`Activate ${face.label} face`}
                   onClick={(event) => {
@@ -537,11 +545,6 @@ export function SpatialCubeModal({
                     </span>
                   )}
                 </button>
-                <div className="cube-face-wireframe" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
                 {(face.content || face.kind) && (
                   <div
                     className="cube-slot-content"
@@ -580,15 +583,10 @@ export function SpatialCubeModal({
                     if (event.detail === 0) activate("core");
                   }}
                   aria-label="Toggle Amber Worldline Mode"
+                  aria-describedby="cube-core-label"
                   aria-pressed={amberMode}
                 >
-                  <span className="cube-core-glyph" aria-hidden="true">
-                    ◇
-                  </span>
-                  <span>{core.label}</span>
-                  <span className="cube-core-index" aria-hidden="true">
-                    {amberMode ? "AMBER" : "CYAN"}
-                  </span>
+                  <span className="cube-core-glyph" aria-hidden="true" />
                 </button>
                 {core.content && (
                   <div className="cube-slot-content">{core.content}</div>
@@ -596,6 +594,9 @@ export function SpatialCubeModal({
               </motion.div>
             </div>
           </motion.div>
+          <span id="cube-core-label" className="cube-core-label">
+            {core.label}
+          </span>
         </div>
         <nav className="cube-face-nav" aria-label="Cube faces">
           {faces.map((face) => (
@@ -616,7 +617,7 @@ export function SpatialCubeModal({
         <p className="cube-selection" role="status" aria-live="polite">
           {selection}
         </p>
-        {detailFace?.kind && (
+        {(detailFace?.kind || detailFace?.previewImage) && (
           <section
             className="cube-face-detail"
             aria-label={`${detailFace.label} face details`}
@@ -657,6 +658,12 @@ export function SpatialCubeModal({
                 face={detailFace}
                 onWorldline={beginWorldline}
                 onWatchDemo={watchDemo}
+                onPreview={() => {
+                  clearKeyboard();
+                  velocity.current = { x: 0, y: 0 };
+                  setAutoRotate(false);
+                  setPreviewFace(detailFace);
+                }}
                 pending={worldlinePending}
               />
             )}
@@ -696,5 +703,27 @@ export function SpatialCubeModal({
         </footer>
       </motion.div>
     </motion.dialog>
+  );
+
+  const previewImage = previewFace?.previewImage;
+  return (
+    <>
+      {cube}
+      <AnimatePresence>
+        {previewFace && previewImage && (
+          <ProjectLightbox
+            key={previewFace.id}
+            project={{
+              title: getCubeFaceTitle(previewFace),
+              image: previewImage.src,
+              imageAlt: previewImage.alt,
+              hook: previewFace.project?.summary,
+            }}
+            scrollImage
+            onClose={() => setPreviewFace(null)}
+          />
+        )}
+      </AnimatePresence>
+    </>
   );
 }

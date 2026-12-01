@@ -40,8 +40,8 @@ function portfolioModules(standing) {
         esModuleInterop: true,
       },
     }).outputText;
-    const module = { exports: {} };
-    cache.set(filename, module);
+    const loadedModule = { exports: {} };
+    cache.set(filename, loadedModule);
     const localRequire = (specifier) => {
       if (!specifier.startsWith(".") && !specifier.startsWith("@/"))
         return require(specifier);
@@ -54,8 +54,8 @@ function portfolioModules(standing) {
     };
     runInThisContext(`(function(require,module,exports){${compiled}\n})`, {
       filename,
-    })(localRequire, module, module.exports);
-    return module.exports;
+    })(localRequire, loadedModule, loadedModule.exports);
+    return loadedModule.exports;
   }
   return (relativePath) => load(path.join(root, relativePath));
 }

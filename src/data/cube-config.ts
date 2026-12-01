@@ -10,7 +10,10 @@ export interface LabProject {
   title: string;
   summary: string;
   tags: readonly string[];
-  liveUrl: string;
+  liveUrl?: string;
+  repoUrl?: string;
+  statusBadge?: string;
+  eyebrow?: string;
   previewImage?: CubePreviewImage;
   videoDemoUrl?: string;
 }
@@ -46,6 +49,32 @@ export const labProjects: readonly LabProject[] = [
     videoDemoUrl:
       "https://www.youtube-nocookie.com/embed/OFzxl3kdh3c?autoplay=1&rel=0",
   },
+  {
+    id: "raterready",
+    title: "RaterReady",
+    eyebrow: "CAPSTONE // ALPHA",
+    statusBadge: "Closed Alpha · Launching Dec 2026",
+    summary:
+      "Free split-screen RLHF training, calibration, and timed qualification simulator helping non-traditional and justice-impacted learners master AI data-annotation rubrics.",
+    tags: ["Next.js", "TypeScript", "Prisma", "Neon Postgres", "Zod", "Resend"],
+    previewImage: {
+      src: "/images/lab/rater-ready-preview.png",
+      alt: "RaterReady candidate dashboard and six-module RLHF calibration curriculum",
+    },
+  },
+  {
+    id: "civicspec",
+    title: "CivicSpec",
+    eyebrow: "IN DEVELOPMENT",
+    statusBadge: "In Development · Pre-Release",
+    summary:
+      "Ticket-based micro-project platform connecting nonprofits and community partners with credentialed developers to claim scoped GitHub deliverables and build verifiable portfolio proof.",
+    tags: ["Next.js", "TypeScript", "PostgreSQL", "GitHub Workflows", "Zod"],
+    previewImage: {
+      src: "/images/lab/civicspec-preview.png",
+      alt: "CivicSpec community engineering platform and published opportunities list",
+    },
+  },
 ];
 
 const LAB_FACES = [
@@ -57,13 +86,19 @@ const LAB_FACES = [
 export function getLabFaceSlots(
   projects: readonly LabProject[] = labProjects,
 ): CubeFaceSlot[] {
-  return LAB_FACES.map((face, index) => ({
-    ...face,
-    eyebrow: `${String(index + 1).padStart(2, "0")} // ${projects[index] ? "LAB BUILD" : "R&D QUEUE"}`,
-    kind: projects[index] ? "lab" : "queue",
-    project: projects[index],
-    previewImage: projects[index]?.previewImage,
-  }));
+  return LAB_FACES.map((face, index) => {
+    const project = projects[index];
+    const number = String(index + 1).padStart(2, "0");
+    const label = project ? (project.eyebrow ?? "LAB BUILD") : "R&D QUEUE";
+
+    return {
+      ...face,
+      eyebrow: `${number} // ${label}`,
+      kind: project ? "lab" : "queue",
+      project,
+      previewImage: project?.previewImage,
+    };
+  });
 }
 export const CUBE_FACES: readonly CubeFaceSlot[] = [
   ...getLabFaceSlots(),
